@@ -4,7 +4,7 @@ description: Standardized skill for ingesting market session transcripts (AHH Ac
 license: MIT
 metadata:
   author: AI Trading Team
-  version: "1.0.0"
+  version: "1.1.0"
   tags:
     - trading
     - transcript
@@ -70,7 +70,7 @@ All extracted text and wiki pages MUST strictly follow these normalization rules
 
 ## 📋 Standardized Ingest Document Template
 
-Every transcript ingested produces a source summary page under `wiki/sources/<YYYY-MM-DD-session-title>.md` following this structure:
+Every transcript ingested produces a source summary page following this structure. **AHH Access Time, AHH Session, TAW Pro and Weekly Review** notes go in `wiki/AHH Session Notes/<YYYY-MM-DD-slug>.md`; other transcript types (TAR Session, etc.) go in `wiki/sources/`. If the user supplies a YouTube link, add `youtube_url:` to the frontmatter and a `**YouTube Video**` (or `**YouTube Live**`) line under the presenter header. Fireflies labels every speaker "Binni Ong"; name the presenter from the audio (Binni or Pauline) in a `> **Presenter**:` header line.
 
 ```markdown
 ---
@@ -78,6 +78,7 @@ date: YYYY-MM-DD
 title: "Session Title"
 type: transcript
 audio_file: raw/recordings/YYYY-MM-DD-session-title.mp3
+youtube_url: https://www.youtube.com/watch?v=...   # only when the user supplies a link
 ---
 
 # Session Summary: <Session Title> (<Date>)
@@ -111,6 +112,16 @@ One-line summary of market sentiment and core focus for the session.
 5. **Update Index**: Update `wiki/index.md` via `python scripts/update_index.py --path . --category sources --title "<Session Title>" --page-path "wiki/sources/<slug>.md" --summary "<Summary>"`.
 6. **Rewrite Hot Cache**: Fully rewrite `wiki/hot.md` with the updated vault state, active knowledge, and open work items.
 7. **Extract Binni's calls into the case store** (added 2026-11-02; AHH Access Time, AHH Session, TAW Pro, Weekly Review, 3TT and TAR Session notes): follow `.agents/skills/signal-judge/reference/case-extraction.md`, writing `scripts/signal_judge_runs/cases_<note-stem>.json`, then run `python3 scripts/signal_cases.py add --presenter <binni|pauline|unknown> --note "<note path>" --file <that file>` (the presenter comes from the note header you just wrote). On exit 0 run `python3 scripts/signal_cases.py score` and delete the staged file; on exit 2/3/6 keep the staged file and say so in the ingest summary; mention any `cases_<stem>.rejects.json` count. This step runs before the Fireflies deletion below, and its failure does not block the deletion. Writes happen only on the Mac mini (exit 6 elsewhere). See the `signal-judge` skill.
+
+8. **Video validation (optional, added 2026-12-02; do it when the user supplies a YouTube link or an MP4, or asks to validate the method)**: transcripts garble prices and pair names, but the recording shows her charts. Run `python3 scripts/video_frames.py <youtube-url-or-mp4> --at <mm:ss…> --fireflies --offset <secs> --out <scratchpad-dir>` and read the frames with the Read tool. It needs no system ffmpeg (a bundled one installs once into `~/.cache/wiki-trades/video/venv`) and caches the 720p stream under `~/.cache/wiki-trades/video/<id>/` (first run about 3 min for 40 min of video). Procedure:
+   - **Calibrate the offset first**: take two or three frames, read the subtitles (or the clock overlay) and match each to a Fireflies line (video time = Fireflies time − offset). It was 306 s for the 2026-12-02 TAW Pro, 228 s for the 2026-12-01 Access Time and about 322 s for the 2026-11-30 one (the video starts roughly 4 to 5 minutes after the Fireflies zero; the gap differs every time); **do not estimate it from the duration gap** (that guess, 285 s, was 57 s off). Re-check after a gap, and take frames 10–20 s after a topic starts because the chart lags the subtitle when she switches symbols.
+   - **Check the chart title before trusting a spoken pair**: 2026-12-02 "Aussie dollar versus the cat" was a USD/CAD chart. Fix the note, the entity pages and the case store if the video changes a pair.
+   - **Pull the exact levels** (TAT labels `MinD/MajD … Res/Sup/FiRet`, `TP`, spot, trend markers, the watchlist prices on the right) for each instrument she calls, and use them to resolve garbled numbers. Record what is inferred rather than seen.
+   - **Spot-check her stated trades against TradingView (Eightcap) bars, not Yahoo**: start one batch session (`./scripts/tv_session.sh start`), run `python3 scripts/tv_bars.py <dir> SYMBOL@60 SYMBOL@240 SYMBOL@D TVC:DXY@60 NASDAQ:TSLA@D …` (a bare symbol is Eightcap; use `EXCHANGE:SYMBOL` for DXY and stocks) (300 bars per call; 4H or D for older episodes), then `./scripts/tv_session.sh stop`. It is the feed her charts and the TAT labels use: on 2026-12-02 Yahoo gave gold futures about 27 too high, daily bars on a different roll, and a wrong stop-out on CHFJPY. Check that video spot prices match the TradingView bars at the same minute before trusting the rest. Compute entry/stop/target reached, stop survival and R from her stated levels; state plainly that one session tests her claims, not the method's edge, and never invent an entry she did not state.
+   - **Forward-test the session when it is recent** (same day or the next): for each call she made near the end, compare the bars from the session end to now (did the pullback she waited for come, did the level she named trigger, are her live trades in profit or against her). Report no-trade/wait calls and live trades separately, and say how many hours it covers.
+   - **Write it into the note** as a `## 🎥 Video Validation` section before `## Notable Quotes` (what the charts confirm, the price-data checks, a one-paragraph method read) and embed at most a few frames (`wiki/images/YYMMDD-taw-pro-<symbol>-<tf>-frame.jpg`, plain alt text, relative path `../images/…` from `wiki/AHH Session Notes/`). Update the entity pages, the Open Questions of this and earlier notes the video resolves, and log it (`append_log.py --action update`). If a pair changed, re-run step 7 with `--replace` (a note already extracted refuses a second `add`).
+   - **Retro-fit a note that was ingested without a video** (the Fireflies transcript is already deleted): the note and `raw/<date>-…md` remain, so run this step against the existing note, add `youtube_url:` and the header link, and fix Open Questions it resolves.
+   - If the user gave an MP4, archive it to `/Users/chriseah/pCloud Drive/4 Archives/Fireflies Recordings/` (verify with `cmp`) and then remove it from `raw/inbox/`.
 
 ---
 
