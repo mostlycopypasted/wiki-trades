@@ -9,8 +9,10 @@ Usage:
         Rescans every category directory and regenerates the full catalog.
 
     python3 scripts/update_index.py --category sources --title "TAR Session (2026-09-05)" \\
-        --page-path "wiki/sources/2026-09-05-tar-session.md" --summary "..."
+        --page-path "sources/2026-09-05-tar-session.md" --summary "..."
         Inserts or updates a single entry without rescanning everything else.
+        --page-path may be relative to wiki/ or to the repo root ("wiki/...")
+        or absolute; the link written to index.md is always relative to wiki/.
 """
 import argparse
 import re
@@ -230,9 +232,35 @@ def rebuild():
         print(f"  {c}: {n}")
 
 
+def normalize_page_path(page_path):
+    """Return the page path relative to wiki/, which is where index.md lives.
+
+    Callers pass it in several forms: "wiki/entities/x.md" (relative to the repo
+    root, as the docstring used to say), "entities/x.md" (relative to wiki/), an
+    absolute path, or with a leading "./". Links in index.md must be relative to
+    wiki/, so a leftover "wiki/" prefix would produce a broken link."""
+    wiki_dir = BASE_DIR / "wiki"
+    p = Path(page_path)
+    if p.is_absolute():
+        try:
+            p = p.resolve().relative_to(wiki_dir.resolve())
+        except ValueError:
+            raise SystemExit(f"--page-path {page_path} is not inside {wiki_dir}")
+    parts = [x for x in p.parts if x != "."]
+    if parts and parts[0] == "wiki" and not (wiki_dir / "wiki").exists():
+        parts = parts[1:]
+    rel = Path(*parts).as_posix() if parts else ""
+    if not rel:
+        raise SystemExit(f"--page-path {page_path} does not name a page")
+    if not (wiki_dir / rel).exists():
+        print(f"Warning: wiki/{rel} does not exist yet; adding the entry anyway.")
+    return rel
+
+
 def upsert_single(category, title, page_path, summary, tag=None):
     if category not in CATEGORIES:
         raise SystemExit(f"Unknown category: {category}. Choose from {list(CATEGORIES)}")
+    page_path = normalize_page_path(page_path)
     current_text = INDEX_PATH.read_text(encoding="utf-8")
     heading = CATEGORIES[category]["heading"]
     tag = tag or DEFAULT_TAG[category]
@@ -252,7 +280,13 @@ def upsert_single(category, title, page_path, summary, tag=None):
     section = current_text[section_start:section_end]
 
     section_lines = [l for l in section.split("\n") if l.strip()]
-    section_lines = [l for l in section_lines if f"]({page_path})" not in l and f"](<{page_path}>)" not in l]
+    # Drop any existing entry for this page, including one written with the old
+    # (broken) "wiki/" prefix, so re-running the upsert repairs it.
+    old_links = {page_path, f"wiki/{page_path}"}
+    section_lines = [
+        l for l in section_lines
+        if not any(f"]({x})" in l or f"](<{x}>)" in l for x in old_links)
+    ]
     section_lines.append(new_line)
     section_lines.sort(key=lambda l: re.search(r"\[(.+?)\]", l).group(1).lower() if re.search(r"\[(.+?)\]", l) else l)
 
@@ -267,7 +301,7 @@ def main():
     parser.add_argument("--rebuild", action="store_true", help="Rescan all category directories and regenerate the full catalog")
     parser.add_argument("--category", choices=list(CATEGORIES), help="Category for a single-entry upsert")
     parser.add_argument("--title", help="Page title for a single-entry upsert")
-    parser.add_argument("--page-path", help="Path (relative to repo root) for a single-entry upsert")
+    parser.add_argument("--page-path", help="Page path for a single-entry upsert: relative to wiki/ or the repo root, or absolute")
     parser.add_argument("--summary", help="One-line summary for a single-entry upsert")
     parser.add_argument("--tag", help="Override tag for a single-entry upsert")
     args = parser.parse_args()
