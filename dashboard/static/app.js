@@ -317,8 +317,9 @@ function alignment(state) {
 
 // ============================================================ views: DESK
 async function viewDesk(root) {
-  const [brief, hist, cal, cb, tat, ahh, news, cs4] = await Promise.all([
+  const [brief, hist, cal, cb, tat, ahh, news, cs4, mmc] = await Promise.all([
     api('/api/brief'), api('/api/strength-history'), api('/api/calendar'), api('/api/cb'), api('/api/tat-latest'), api('/api/ahh'), api('/api/news'), api('/api/strength-4h'),
+    api('/api/strength-mmc'),
   ]);
   const q = S.q, rows = sigRows(), today = sgtToday();
   const tfRows = rows.filter(r => ['1H', '4H', 'D'].includes(r.src));
@@ -428,6 +429,7 @@ async function viewDesk(root) {
   evCard.classList.add('scroll'); setCard.classList.add('scroll');
   put(evCard, 'span-5');
   put(csCard, 'span-4'); put(trendCard, 'span-4'); put(flowCard, 'span-4');
+  if (mmc) { const [mc, mt] = mmcCards(mmc); put(mc, 'span-6'); put(mt, 'span-6'); }
   put(setCard, 'span-4'); put(pCard, 'span-4'); put(aCard, 'span-4');
   if (cb && cb.stances.length) put(cbCard(cb), 'span-8');
   const fedHolder = put(card('Fed rate odds', 'loading…', empty('Fetching FedWatch…')), 'span-4');
@@ -1014,6 +1016,37 @@ async function viewAhh(root) {
   }
   if (!shown && !scoped.length) root.appendChild(empty('No sessions in this range'));
   else if (!shown) root.appendChild(empty('No ideas match these filters'));
+}
+
+// Markets Made Clear D1 currency strength (wiki/notes/currency-strength-mmc.md, recorded daily by
+// scripts/mmc_currency_strength.py): the strength matrix and the daily Total trend, shown next to the
+// wiki's own ZigZag-based strength for comparison.
+function mmcCards(mmc) {
+  const sign = v => v == null ? '—' : v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0';
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'none';
+  const chg = Object.fromEntries((mmc.rank || []).map(r => [r.ccy, r.change]));
+  const CC = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
+  const mark = { up: '▲', down: '▼', none: '–', self: '·' };
+  const mc = card('Currency strength · Markets Made Clear', h('a', { style: { cursor: 'pointer' }, onclick: () => openDoc(mmc.path, 'Currency strength — Markets Made Clear') },
+    `D1 · NY close ${shortDate(mmc.close) || mmc.close} ↗`));
+  mc.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl mmc' },
+    h('thead', null, h('tr', null, h('th', null, ''), CC.map(c => h('th', null, c)), h('th', null, 'Total'), h('th', { title: 'Change since yesterday' }, 'Δ'))),
+    h('tbody', null, (mmc.matrix || []).map(r => h('tr', null,
+      h('th', null, h('a', { style: { cursor: 'pointer' }, title: `${r.ccy} signals`, onclick: () => { setQuery(r.ccy); go('signals'); } }, r.ccy)),
+      CC.map(c => h('td', { class: r.cells[c], title: r.cells[c] === 'self' ? '' : `${r.ccy} ${r.cells[c] === 'none' ? 'no trend vs' : r.cells[c] + ' vs'} ${c}` }, mark[r.cells[c]] || '–')),
+      h('td', { class: 'tot ' + cls(r.total) }, sign(r.total)),
+      h('td', { class: 'chg ' + cls(chg[r.ccy]) }, chg[r.ccy] ? sign(chg[r.ccy]) : '–')))))));
+  if (mmc.summary) mc.appendChild(h('div', { class: 'small muted', style: { marginTop: '8px' } }, mmc.summary));
+  (mmc.pairs || []).forEach(p => mc.appendChild(h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', marginTop: '8px' } },
+    h('span', { class: 'small muted' }, p.label + ':'), p.syms.map(s => symChip(s, /sell/i.test(p.label) ? 'bear' : /buy/i.test(p.label) ? 'bull' : undefined)))));
+  const H = (mmc.history || []).slice(-30);
+  const mt = card('Strength trend · Markets Made Clear', `${H.length} daily close${H.length === 1 ? '' : 's'}`);
+  const box = h('div'); mt.appendChild(box);
+  if (H.length < 2) box.appendChild(empty('Trend appears after a second daily reading'));
+  else Charts.lines(box, H.map(x => shortDate(x.date)), CCY_ORDER.map(c => ({ name: c, color: CCY_COLOR[c], values: H.map(x => x.scores[c] ?? null) })),
+    { aria: 'Markets Made Clear currency strength history', tipLabel: i => niceDate(H[i].date) + (H[i].derived ? ' (from Yesterday column)' : '') });
+  mt.appendChild(h('div', { class: 'small muted', style: { marginTop: '6px' } }, 'Total score (−7 to +7) at each New York close, recorded by the 06:01 SGT run.'));
+  return [mc, mt];
 }
 
 // ============================================================ views: BRIEF

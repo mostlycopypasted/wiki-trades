@@ -174,6 +174,7 @@ ROUTES = {
     "/api/brief": api_brief,
     "/api/strength-history": lambda q: W.strength_history(),
     "/api/strength-4h": lambda q: W.strength_4h(),
+    "/api/strength-mmc": lambda q: W.strength_mmc(),
     "/api/calendar": lambda q: W.parse_calendar(),
     "/api/cb": lambda q: W.parse_cb_tally(),
     "/api/tat": api_tat,

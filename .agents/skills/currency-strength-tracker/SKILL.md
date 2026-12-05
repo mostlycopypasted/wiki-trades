@@ -38,3 +38,7 @@ To manually run the old scraper for reference/comparison only:
 ```bash
 python3 .agents/skills/currency-strength-tracker/scripts/pull_currency_strength.py
 ```
+
+**2026-12-05:** the site now publishes D1 scores updated live, and a separate comparison feed
+reads it again: `scripts/mmc_currency_strength.py` → `wiki/notes/currency-strength-mmc.md`
+(see AGENTS.md). It does not replace `tat_currency_strength.py` and does not use this scraper.

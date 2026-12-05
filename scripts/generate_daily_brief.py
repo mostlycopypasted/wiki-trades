@@ -248,6 +248,12 @@ def generate_daily_brief():
     tally_note_path = WIKI_ROOT / "wiki/notes/central-bank-tally.md"
     tally_reminders = check_central_bank_tally_reminders(todays_events, tally_note_path, today_str)
 
+    # 1b. Markets Made Clear D1 currency strength, recorded daily for comparison with the
+    # ZigZag-based strength below (plain HTTP, a few seconds; a failure is logged by the
+    # script itself and never stops the brief). Rewrites wiki/notes/currency-strength-mmc.md.
+    print("💱 1b/8 Recording Markets Made Clear currency strength...")
+    print(run_command([sys.executable, str(WIKI_ROOT / "scripts/mmc_currency_strength.py")]))
+
     # 3. Live TradingView Daily-chart ZigZag structure scan -> currency strength
     print("📡 2/8 Running live TradingView Daily-chart structure scan (tv brief)...")
     tv_session = WIKI_ROOT / "scripts/tv_session.sh"

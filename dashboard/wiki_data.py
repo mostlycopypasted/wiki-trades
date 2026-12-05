@@ -32,6 +32,7 @@ CAL_FILE = WIKI / "notes" / "economic-calendar.md"
 CB_FILE = WIKI / "notes" / "central-bank-tally.md"
 CS_FILE = WIKI / "notes" / "currency-strength.md"
 CS4H_FILE = WIKI / "notes" / "currency-strength-4h.md"
+CSMMC_FILE = WIKI / "notes" / "currency-strength-mmc.md"
 
 SGT = dt.timezone(dt.timedelta(hours=8))
 
@@ -404,6 +405,53 @@ def strength_4h():
         "scores": scores, "history": hist, "pairs": _suggested_pairs(md),
         "cos": [{"sym": clean_inline(r.get("Pair", "")), "prev": r.get("Previous Structure", ""),
                  "cur": r.get("Current Structure", "")} for r in cos],
+    }
+
+
+MMC_CCYS = ["EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"]
+MMC_CELL = {"▲": "up", "▼": "down", "–": "none", "·": "self"}
+
+
+def strength_mmc():
+    """Markets Made Clear D1 currency strength, parsed from wiki/notes/currency-strength-mmc.md
+    (written daily by scripts/mmc_currency_strength.py). Returns None before the first run."""
+    md = read(CSMMC_FILE)
+    if not md:
+        return None
+    head = re.search(r"## Latest Readings \((\d{4}-\d{2}-\d{2} \d{2}:\d{2}) GMT · ([^·]+?) · last NY close (\d{4}-\d{2}-\d{2})\)", md)
+    latest = find_section(md, "Latest Readings")
+    matrix, totals = [], {}
+    for header, rows in parse_tables(latest):
+        if len(header) == 10 and header[-1] == "Total":
+            for r in rows:
+                ccy = clean_inline(r.get(header[0], ""))
+                if ccy not in MMC_CCYS:
+                    continue
+                tot = _int(clean_inline(r.get("Total", "")))
+                totals[ccy] = tot
+                matrix.append({"ccy": ccy, "total": tot, "cells": {c: MMC_CELL.get(r.get(c, "").strip(), "none") for c in MMC_CCYS}})
+    rank = []
+    for r in table_with(latest, "Rank"):
+        rank.append({"ccy": r.get("Currency", ""), "total": _int(r.get("Total", "")), "yesterday": _int(r.get("Yesterday", "")),
+                     "change": _int(r.get("Change", "")), "pct": r.get("% today", "")})
+    pairs = []
+    for line in find_section(latest + "\n## end", "Suggested Pairs", 3).splitlines():
+        m = re.match(r"-\s*\*\*(.+?)\*\*:\s*(.+)", line.strip())
+        if m:
+            pairs.append({"label": m.group(1), "syms": wikilinks(m.group(2))})
+    hist = []
+    for r in table_with(find_section(md, "Daily History"), "NY close"):
+        d = r.get("NY close", "").strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+            hist.append({"date": d, "derived": "(y)" in r.get("Recorded (SGT)", ""),
+                         "scores": {c: _int(r.get(c, "")) for c in MMC_CCYS}})
+    hist.sort(key=lambda x: x["date"])
+    summary = re.search(r"^> (.+)$", latest, re.M)
+    return {
+        "asof": head.group(1) + " GMT" if head else "", "state": head.group(2).strip() if head else "",
+        "close": head.group(3) if head else "", "path": str(CSMMC_FILE.relative_to(WIKI)),
+        "summary": summary.group(1) if summary else "", "matrix": matrix, "totals": totals,
+        "rank": rank, "pairs": pairs, "history": hist,
     }
 
 

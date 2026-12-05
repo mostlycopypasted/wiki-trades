@@ -212,6 +212,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl tr.soon td { background: var(--accent-wash); }
 .tbl tr.dayrow td { background: var(--surface-2); font-weight: 600; color: var(--text-2); font-size: 12px; padding: 5px 8px; }
 .tbl td.wrap { white-space: normal; min-width: 220px; }
+/* Markets Made Clear strength matrix (Desk) */
+table.mmc { font-size: 12.5px; }
+table.mmc th, table.mmc td { padding: 4px 6px; text-align: center; white-space: nowrap; }
+table.mmc tbody th { text-align: left; }
+table.mmc td.up { color: var(--bull-ink); } table.mmc td.down { color: var(--bear-ink); }
+table.mmc td.none, table.mmc td.self { color: var(--muted); }
+table.mmc td.tot { font-weight: 700; } table.mmc td.chg { font-size: 11.5px; }
+table.mmc td.tot.none, table.mmc td.chg.none { color: var(--text-2); }
+@media (max-width: 480px) { table.mmc { font-size: 11px; } table.mmc th, table.mmc td { padding: 3px 3px; } }
 .tbl td.nowrap, .tbl .nowrap { white-space: nowrap; }
 .more { margin-top: 10px; text-align: center; }
 .btn {
