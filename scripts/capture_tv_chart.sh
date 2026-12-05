@@ -38,6 +38,7 @@ else
     OUT_NAME="${TS}_${PURE_SYMBOL}_${TF_SUFFIX}_chart"
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"   # resolve before the cd below
 MCP_DIR="$HOME/tradingview-mcp"
 WIKI_DIR="/Users/chriseah/obsidian/wiki-trades"
 WIKI_IMG_DIR="$WIKI_DIR/wiki/images"
@@ -198,6 +199,48 @@ sleep 0.5
 # 2. Reset chart scale and view (Alt+R)
 run_cli ui keyboard r --alt || true
 sleep 1.5
+
+# 2b. Weekly charts: zoom to the last WEEKLY_TREND_CHANGES trend changes (default
+# 3, user decision 2026-12-05): scripts/tv_trend_zoom.js reads the ZigZag
+# structure pivots and starts the view where the move into the 3rd-last break
+# of structure began, so 3 full trends are visible. Alt+R's default Weekly view
+# spans ~5 years, leaving 3-4 px candles and cramped TAT labels. If the pivots
+# can't be read, fall back to the last WEEKLY_RANGE_WEEKS bars (default 104).
+# WEEKLY_TREND_CHANGES=0 uses the fixed range; WEEKLY_RANGE_WEEKS=0 as well keeps
+# the default view. Either way, 6 empty bars stay on the right so the latest
+# candles clear the price scale and the ATR table. Other timeframes untouched.
+WEEKLY_TREND_CHANGES=${WEEKLY_TREND_CHANGES:-3}
+WEEKLY_RANGE_WEEKS=${WEEKLY_RANGE_WEEKS:-104}
+case "$TF_LOWER" in
+    w|1w|weekly)
+        ZOOMED=false
+        if [ "$WEEKLY_TREND_CHANGES" -gt 0 ] 2>/dev/null && [ -f "$SCRIPT_DIR/tv_trend_zoom.js" ]; then
+            ZOOM_JS=$(sed -e "s/__TREND_CHANGES__/$WEEKLY_TREND_CHANGES/" -e "s/__MIN_BARS__/52/" \
+                          -e "s/__RIGHT_OFFSET__/6/" "$SCRIPT_DIR/tv_trend_zoom.js")
+            # The ZigZag labels can still be redrawing right after the timeframe and
+            # chart-type switch: retry a couple of times before falling back.
+            for ZOOM_TRY in 1 2 3; do
+                run_cli ui eval "$ZOOM_JS" || true
+                echo "$CLI_OUT" | grep -q 'pivots' || break
+                sleep 1.5
+            done
+            if echo "$CLI_OUT" | grep -q '\\"ok\\":true'; then
+                ZOOMED=true
+                echo "🔍 Weekly zoom: $(echo "$CLI_OUT" | grep -o '"result".*' | head -1)"
+            else
+                echo "⚠️ Trend zoom unavailable ($(echo "$CLI_OUT" | grep -o 'reason[^,}]*' | head -1)) — using the last ${WEEKLY_RANGE_WEEKS} weeks."
+            fi
+        fi
+        if [ "$ZOOMED" = false ] && [ "$WEEKLY_RANGE_WEEKS" -gt 0 ] 2>/dev/null; then
+            RANGE_TO=$(date +%s)
+            RANGE_FROM=$((RANGE_TO - WEEKLY_RANGE_WEEKS * 7 * 86400))
+            run_cli range --from "$RANGE_FROM" --to "$RANGE_TO" \
+                || echo "⚠️ Could not set the Weekly visible range — screenshot keeps the default view."
+            run_cli ui eval 'try{window.TradingViewApi._activeChartWidgetWV.value()._chartWidget.model().timeScale().setRightOffset(6)}catch(e){}' || true
+        fi
+        sleep 1
+        ;;
+esac
 
 # Force the page out of Chromium's "hidden" page-visibility state right
 # before capturing. This is the dominant real-world cause of a blank/stale
