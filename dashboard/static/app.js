@@ -429,7 +429,7 @@ async function viewDesk(root) {
   evCard.classList.add('scroll'); setCard.classList.add('scroll');
   put(evCard, 'span-5');
   put(csCard, 'span-4'); put(trendCard, 'span-4'); put(flowCard, 'span-4');
-  if (mmc) { const [mc, mt] = mmcCards(mmc); put(mc, 'span-6'); put(mt, 'span-6'); }
+  if (mmc) { const [mm, mc, mt] = mmcCards(mmc, fcs); put(mm, 'span-4'); put(mc, 'span-4'); put(mt, 'span-4'); }
   put(setCard, 'span-4'); put(pCard, 'span-4'); put(aCard, 'span-4');
   if (cb && cb.stances.length) put(cbCard(cb), 'span-8');
   const fedHolder = put(card('Fed rate odds', 'loading…', empty('Fetching FedWatch…')), 'span-4');
@@ -1021,7 +1021,7 @@ async function viewAhh(root) {
 // Markets Made Clear D1 currency strength (wiki/notes/currency-strength-mmc.md, recorded daily by
 // scripts/mmc_currency_strength.py): the strength matrix and the daily Total trend, shown next to the
 // wiki's own ZigZag-based strength for comparison.
-function mmcCards(mmc) {
+function mmcCards(mmc, fd) {
   const sign = v => v == null ? '—' : v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0';
   const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'none';
   const chg = Object.fromEntries((mmc.rank || []).map(r => [r.ccy, r.change]));
@@ -1046,7 +1046,59 @@ function mmcCards(mmc) {
   else Charts.lines(box, H.map(x => shortDate(x.date)), CCY_ORDER.map(c => ({ name: c, color: CCY_COLOR[c], values: H.map(x => x.scores[c] ?? null) })),
     { aria: 'Markets Made Clear currency strength history', tipLabel: i => niceDate(H[i].date) + (H[i].derived ? ' (from Yesterday column)' : '') });
   mt.appendChild(h('div', { class: 'small muted', style: { marginTop: '6px' } }, 'Total score (−7 to +7) at each New York close, recorded by the 06:01 SGT run.'));
-  return [mc, mt];
+  return [mmcMeterCard(mmc, fd), mc, mt];
+}
+
+// The site's meter: one column per currency, strongest first, 15 boxes from +7 to −7 filled from 0 to the
+// score (±1 yellow, +2 olive / −2 orange, beyond green / red); a dashed box is a level held yesterday but
+// lost today. Second tab: each currency's % move since the New York close.
+function mmcMeterCard(mmc, fd) {
+  const rank = mmc.rank || [];
+  const sign = v => v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0';
+  const pctNum = p => { const v = parseFloat(String(p || '').replace('−', '-').replace('%', '')); return isNaN(v) ? null : v; };
+  const view = fd.mmcView === 'pct' ? 'pct' : 'trend';
+  const tabs = seg([{ v: 'trend', label: 'Trend strength' }, { v: 'pct', label: '% today' }], view, v => { fd.mmcView = v; saveFilters(); render(); });
+  const c = card('Currency strength meter · MMC', tabs);
+  c.appendChild(h('div', { class: 'small muted', style: { marginBottom: '6px' } },
+    view === 'trend' ? `D1 trend strength −7 to +7 · as of ${mmc.asof}` : `% move since the New York close · USD = average of 7 pairs · as of ${mmc.asof}`));
+  const fill = (lvl, score) => score > 0 ? (lvl >= 1 && lvl <= score) : score < 0 ? (lvl <= -1 && lvl >= score) : false;
+  const tone = lvl => lvl > 0 ? (lvl === 1 ? 'p1' : lvl === 2 ? 'p2' : 'p3') : (lvl === -1 ? 'n1' : lvl === -2 ? 'n2' : 'n3');
+  if (view === 'trend') {
+    const levels = [7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7];
+    const grid = h('div', { class: 'mmeter', style: { gridTemplateColumns: `22px repeat(${rank.length}, minmax(0, 1fr))` } });
+    grid.appendChild(h('div'));
+    rank.forEach(r => grid.appendChild(h('div', { class: 'mhead' }, h('b', null, r.ccy),
+      h('span', { class: r.change > 0 ? 'up' : r.change < 0 ? 'down' : 'muted' }, r.change > 0 ? '▲' + r.change : r.change < 0 ? '▼' + Math.abs(r.change) : '–'))));
+    levels.forEach(lvl => {
+      grid.appendChild(h('div', { class: 'maxis' }, lvl === 0 ? '0' : sign(lvl)));
+      rank.forEach(r => {
+        if (lvl === 0) { grid.appendChild(h('div', { class: 'mzero' })); return; }
+        const on = fill(lvl, r.total), lost = !on && r.yesterday != null && fill(lvl, r.yesterday);
+        grid.appendChild(h('div', { class: 'mbox' + (on ? ' ' + tone(lvl) : '') + (lost ? ' lost' : ''), title: `${r.ccy} ${sign(r.total)}${lost ? ` · held ${sign(lvl)} yesterday` : ''}` }));
+      });
+    });
+    grid.appendChild(h('div'));
+    rank.forEach(r => grid.appendChild(h('div', { class: 'mfoot ' + (r.total >= 3 ? 'up' : r.total <= -3 ? 'down' : '') }, sign(r.total))));
+    c.appendChild(grid);
+    c.appendChild(h('div', { class: 'legend', style: { marginTop: '6px' } }, h('span', { class: 'muted' }, '▲▼ change vs yesterday'),
+      h('span', { class: 'k' }, h('i', { class: 'sw lostsw' }), 'lost since yesterday')));
+  } else {
+    const rows = rank.map(r => ({ ccy: r.ccy, v: pctNum(r.pct) })).filter(r => r.v != null).sort((a, b) => b.v - a.v);
+    Charts.diverging(c.appendChild(h('div')), rows.map(r => ({ label: r.ccy, value: r.v, tip: `${r.v > 0 ? '+' : ''}${r.v.toFixed(2)}% since the NY close` })),
+      { aria: 'Markets Made Clear % change today', onClick: d => { setQuery(d.label); go('signals'); } });
+  }
+  // the site's "today at a glance" rail
+  const tot = rank.filter(r => r.total != null);
+  if (tot.length) {
+    const hi = Math.max(...tot.map(r => r.total)), lo = Math.min(...tot.map(r => r.total));
+    const names = v => tot.filter(r => r.total === v).map(r => r.ccy).join(' and ');
+    const movers = rank.filter(r => r.change).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 3)
+      .map(r => `${r.ccy} ${r.change > 0 ? '▲' : '▼'}${Math.abs(r.change)}`).join(' · ');
+    c.appendChild(h('div', { class: 'small', style: { marginTop: '8px' } },
+      h('div', null, h('span', { class: 'muted' }, 'Widest gap: '), `${names(hi)} `, h('b', { class: 'up' }, sign(hi)), h('span', { class: 'muted' }, ' vs '), `${names(lo)} `, h('b', { class: 'down' }, sign(lo))),
+      movers ? h('div', null, h('span', { class: 'muted' }, 'Biggest movers: '), movers) : null));
+  }
+  return c;
 }
 
 // ============================================================ views: BRIEF

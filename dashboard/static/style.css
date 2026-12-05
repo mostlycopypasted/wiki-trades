@@ -221,6 +221,22 @@ table.mmc td.none, table.mmc td.self { color: var(--muted); }
 table.mmc td.tot { font-weight: 700; } table.mmc td.chg { font-size: 11.5px; }
 table.mmc td.tot.none, table.mmc td.chg.none { color: var(--text-2); }
 @media (max-width: 480px) { table.mmc { font-size: 11px; } table.mmc th, table.mmc td { padding: 3px 3px; } }
+/* Markets Made Clear meter: one column per currency, 15 boxes (+7..−7) */
+.mmeter { display: grid; gap: 3px 6px; align-items: center; }
+.mmeter .mhead { text-align: center; font-size: 12px; line-height: 1.25; }
+.mmeter .mhead b { display: block; }
+.mmeter .mhead span, .mmeter .mfoot { font-size: 11px; }
+.mmeter .up { color: var(--bull-ink); } .mmeter .down { color: var(--bear-ink); }
+.mmeter .maxis { font-size: 9.5px; color: var(--muted); text-align: right; line-height: 1; }
+.mmeter .mbox { height: 11px; border-radius: 2px; background: rgba(127,127,127,.12); }
+.mmeter .mzero { height: 2px; background: rgba(127,127,127,.35); }
+.mmeter .mbox.p1, .mmeter .mbox.n1 { background: #f2dc8c; }
+.mmeter .mbox.p2 { background: #9fbb61; } .mmeter .mbox.p3 { background: #2f9a52; }
+.mmeter .mbox.n2 { background: #e79a52; } .mmeter .mbox.n3 { background: #d0453f; }
+.mmeter .mbox.lost { background: transparent; outline: 1px dashed var(--muted); outline-offset: -1px; }
+.mmeter .mfoot { text-align: center; font-weight: 700; padding-top: 2px; }
+.legend .sw.lostsw { background: transparent; outline: 1px dashed var(--muted); outline-offset: -1px; }
+@media (max-width: 480px) { .mmeter { gap: 2px 3px; } .mmeter .mbox { height: 9px; } .mmeter .maxis { font-size: 8.5px; } }
 .tbl td.nowrap, .tbl .nowrap { white-space: nowrap; }
 .more { margin-top: 10px; text-align: center; }
 .btn {
