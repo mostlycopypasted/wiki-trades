@@ -121,44 +121,6 @@ def check_central_bank_tally_reminders(todays_events, tally_note_path, today_str
     return reminders
 
 
-SENTIMENT_SUMMARY_RE = re.compile(
-    r"## (.+?) Summary\n"
-    r"Total articles analyzed: (\d+)\n"
-    r"Positive: \d+ \(([\d.]+)%\)\n"
-    r"Negative: \d+ \(([\d.]+)%\)\n"
-    r"Neutral: \d+ \(([\d.]+)%\)"
-)
-SENTIMENT_OVERALL_RE = re.compile(
-    r"## Overall Summary \(All Instruments\)\n"
-    r"Total articles analyzed: (\d+)\n"
-    r"Positive: \d+ \(([\d.]+)%\)\n"
-    r"Negative: \d+ \(([\d.]+)%\)\n"
-    r"Neutral: \d+ \(([\d.]+)%\)"
-)
-
-
-def summarize_sentiment_output(text):
-    """Condense market_sentiment.py's full headline dump into a per-instrument table.
-    The full headline+link detail lives in wiki/reports/market-sentiment/YYYY-MM-DD-market-sentiment.md
-    (appended by market_sentiment.py itself); embedding it verbatim here would balloon
-    the daily brief (19 instruments x up to ~70 links each)."""
-    rows = SENTIMENT_SUMMARY_RE.findall(text)
-    if not rows:
-        return "No sentiment data returned."
-
-    lines = ["| Instrument | Articles | Positive | Negative | Neutral |", "| :--- | :--- | :--- | :--- | :--- |"]
-    for label, total, pos, neg, neu in rows:
-        lines.append(f"| {label} | {total} | {pos}% | {neg}% | {neu}% |")
-
-    overall = SENTIMENT_OVERALL_RE.search(text)
-    if overall:
-        total, pos, neg, neu = overall.groups()
-        lines.append("")
-        lines.append(f"**Overall ({total} articles)**: {pos}% Positive / {neg}% Negative / {neu}% Neutral")
-
-    return "\n".join(lines)
-
-
 def get_previous_daily_brief(report_dir, today_str):
     brief_files = sorted(list(report_dir.glob("*.md")), reverse=True)
     for bf in brief_files:
@@ -277,7 +239,7 @@ def generate_daily_brief():
     prev_content = prev_brief.read_text(encoding="utf-8") if prev_brief else ""
 
     # 1. Refresh the economic calendar (Red Folder events) and pull today's rows
-    print("📰 1/9 Refreshing economic calendar (Red Folder events)...")
+    print("📰 1/8 Refreshing economic calendar (Red Folder events)...")
     econ_script = WIKI_ROOT / ".agents/skills/economic-calendar/scripts/pull_economic_calendar.py"
     run_command([sys.executable, str(econ_script)])
     econ_note_path = WIKI_ROOT / "wiki/notes/economic-calendar.md"
@@ -286,16 +248,8 @@ def generate_daily_brief():
     tally_note_path = WIKI_ROOT / "wiki/notes/central-bank-tally.md"
     tally_reminders = check_central_bank_tally_reminders(todays_events, tally_note_path, today_str)
 
-    # 2. Run market sentiment scan (Google News RSS + VADER across the instrument set)
-    print("🗞️ 2/9 Running market sentiment scan...")
-    # This machine is Intel/x86_64 macOS, pinned to older transformers/numpy
-    # (torch has no wheels past 2.2.2 for this platform) — use the x86 fork.
-    # market_sentiment.py is the Apple Silicon original; keep both in sync.
-    sentiment_script = WIKI_ROOT / "scripts/market_sentiment_x86.py"
-    sentiment_output = run_command([sys.executable, str(sentiment_script)])
-
     # 3. Live TradingView Daily-chart ZigZag structure scan -> currency strength
-    print("📡 3/9 Running live TradingView Daily-chart structure scan (tv brief)...")
+    print("📡 2/8 Running live TradingView Daily-chart structure scan (tv brief)...")
     tv_session = WIKI_ROOT / "scripts/tv_session.sh"
     tv_brief_dump = Path(f"/tmp/tv_brief_{today_str}.json")
     run_command(["bash", str(tv_session), "start"])
@@ -338,7 +292,7 @@ def generate_daily_brief():
         run_command([sys.executable, str(WIKI_ROOT / "scripts/build_daily_bias.py"), str(tv_brief_dump), "--date", today_str])
     run_command(["bash", str(tv_session), "stop"])
 
-    print("📊 4/9 Computing Currency Strength from ZigZag structure...")
+    print("📊 3/8 Computing Currency Strength from ZigZag structure...")
     cs_script = WIKI_ROOT / "scripts/tat_currency_strength.py"
     run_command([sys.executable, str(cs_script), "--date", today_str])
 
@@ -348,13 +302,13 @@ def generate_daily_brief():
     # The brief's own Daily view comes from the watchlist snapshot in step 7.
     # --date is passed explicitly (as in steps 3/4/7) so the section is pinned to
     # today rather than inferred from whichever date has the most sheet rows.
-    print("📈 5/9 Running 4H + 1H TAT Alert Analysis...")
+    print("📈 4/8 Running 4H + 1H TAT Alert Analysis...")
     analysis_script = WIKI_ROOT / "scripts/binni_alert_analysis.py"
     multi_output = run_command([sys.executable, str(analysis_script),
                                 "--timeframe", "3tf", "--no-daily", "--date", today_str])
 
     # 6. Run D-R-H-R Scanner
-    print("🎯 6/9 Scanning D-R-H-R Setups...")
+    print("🎯 5/8 Scanning D-R-H-R Setups...")
     drhr_script = WIKI_ROOT / "scripts/scan_drhr_setups.py"
     drhr_output = run_command([sys.executable, str(drhr_script)])
 
@@ -362,7 +316,7 @@ def generate_daily_brief():
     # Signal state comes from the daily_brief/{date}.json already written in step 3
     # (no extra scan); --capture then batch-screenshots one Daily chart per
     # instrument in a single TradingView session. This is the slowest step.
-    print("🗺️ 7/9 Capturing watchlist Daily charts...")
+    print("🗺️ 6/8 Capturing watchlist Daily charts...")
     watchlist_script = WIKI_ROOT / "scripts/watchlist_signals.py"
     watchlist_output = run_command([sys.executable, str(watchlist_script), "--date", today_str, "--capture"])
 
@@ -393,7 +347,7 @@ def generate_daily_brief():
     if top:
         symbol, direction, score, conf_label, h1_sig, h1_time, event = top
         top_setup_line = f"⭐⭐⭐ **[[{symbol}]] {direction}** ({conf_label}, H1 Signal `{h1_sig}` at {h1_time})."
-        print(f"📸 8/9 Capturing top setup chart for [[{symbol}]] 1H...")
+        print(f"📸 7/8 Capturing top setup chart for [[{symbol}]] 1H...")
         top_img_file = capture_top_setup_screenshot(symbol, "60")
         top_setup_section = f"""### {'🟢' if direction == 'Long' else '🔴'} [[{symbol}]] 1H Chart (Top D-R-H-R Setup — {conf_label})
 ![{symbol} 1H Chart Screenshot]({top_img_file if top_img_file else 'N/A'})""" if top_img_file else f"No screenshot captured for [[{symbol}]]."
@@ -497,14 +451,6 @@ See [Central Bank Policy Tally](../../notes/central-bank-tally.md) for the curre
 
 ---
 
-## 🗞️ Market Sentiment (News-Based)
-
-{summarize_sentiment_output(sentiment_output)}
-
-See [Market Sentiment](../../reports/market-sentiment/{today_str}-market-sentiment.md) for the full headline-level breakdown and news-flow summary.
-
----
-
 ## 📈 4H + 1H TAT Alert Synthesis
 
 {multi_output.strip()}
@@ -536,7 +482,6 @@ _One Daily chart per instrument in `forex_list.json`, captured live in a single 
 - **SVG Graph Output**: `wiki/images/currency-strength-graph.svg`
 - **Economic Calendar Refreshed**: `wiki/notes/economic-calendar.md`
 - **Central Bank Tally Checked**: `wiki/notes/central-bank-tally.md`
-- **Market Sentiment Report Updated**: `wiki/reports/market-sentiment/{today_str}-market-sentiment.md`
 """
 
     toc_block = build_toc(report_content)

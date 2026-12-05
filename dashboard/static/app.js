@@ -1023,7 +1023,7 @@ async function viewBrief(root) {
   // Default to the newest brief (today's) on each page load; a date picked later in the session sticks until reload.
   if (!viewBrief.started) { viewBrief.started = true; f.date = dates[0]; }
   if (!f.date || !dates.includes(f.date)) f.date = dates[0];
-  const [b, sent] = await Promise.all([api('/api/brief?date=' + f.date), api('/api/sentiment?date=' + f.date)]);
+  const b = await api('/api/brief?date=' + f.date);
   const idx = dates.indexOf(f.date);
   const setDate = d => { f.date = d; saveFilters(); render(); };
   root.replaceChildren(
@@ -1053,24 +1053,6 @@ async function viewBrief(root) {
   if (b.cos.length) csCard.appendChild(h('div', { class: 'small', style: { marginTop: '10px' } }, h('b', null, 'Change of structure: '),
     b.cos.map(c => h('span', null, symChip(c.sym), ` ${c.prev} → ${c.cur}  `))));
   root.appendChild(h('div', { class: 'grid g2' }, evCard, csCard));
-
-  // sentiment
-  const srows = (sent && sent.rows && sent.rows.length ? sent.rows : b.sentiment).filter(r => matches(q, r.name, r.sym, r.summary));
-  if (srows.length) {
-    const sc = card('News sentiment', sent && sent.date ? h('a', { style: { cursor: 'pointer' }, onclick: () => openDoc(sent.path, 'Market sentiment ' + sent.date) }, `${sent.date} · headlines ↗`) : '');
-    for (const r of srows) {
-      const sum = r.summary ? h('div', { class: 'sentsum hidden' }, r.summary) : null;
-      sc.appendChild(h('div', { class: 'sentrow', title: `▲ ${r.pos}% positive · ● ${r.neu}% neutral · ▼ ${r.neg}% negative`, onclick: () => sum && sum.classList.toggle('hidden') },
-        h('span', { class: 'nm' }, r.sym ? symChip(r.sym) : null, ' ', r.name.replace(/\s*\(.*\)$/, '')),
-        h('div', { class: 'sentbar' },
-          h('i', { style: { width: r.pos + '%', background: 'var(--bull)' } }), h('i', { style: { width: r.neu + '%', background: 'var(--neutral)' } }), h('i', { style: { width: r.neg + '%', background: 'var(--bear)' } })),
-        h('span', { class: 'num small muted' }, r.n)));
-      if (sum) sc.appendChild(sum);
-    }
-    sc.appendChild(h('div', { class: 'legend' }, [['▲ Positive', 'var(--bull)'], ['● Neutral', 'var(--neutral)'], ['▼ Negative', 'var(--bear)']].map(([l, c]) => h('span', { class: 'k' }, h('i', { class: 'sw', style: { background: c } }), l)),
-      h('span', { class: 'muted' }, '· number = articles · click a row for the summary')));
-    root.appendChild(h('div', { class: 'mt' }, sc));
-  }
 
   const syn = b.synthesis.filter(s => matches(q, s.syms, s.text));
   const drhr = b.drhr.filter(d => matches(q, d.sym, d.label, d.detail));
@@ -1233,8 +1215,8 @@ async function openSymbol(sym) {
   $('#drawer').classList.add('show'); $('#scrim').classList.add('show');
   if (location.hash.startsWith('#sym=')) history.replaceState(null, '', `#${S.view}`);
 
-  const [imgs, ahh, brief, cal, sent, entity, journal, wlCfg] = await Promise.all([
-    api('/api/images?sym=' + encodeURIComponent(sym)), api('/api/ahh'), api('/api/brief'), api('/api/calendar'), api('/api/sentiment'),
+  const [imgs, ahh, brief, cal, entity, journal, wlCfg] = await Promise.all([
+    api('/api/images?sym=' + encodeURIComponent(sym)), api('/api/ahh'), api('/api/brief'), api('/api/calendar'),
     api('/api/doc?path=' + encodeURIComponent(`entities/${sym.toLowerCase()}.md`)), api('/api/journal'),
     api('/api/my-watchlist/config', { fresh: true }),
   ]);
@@ -1323,12 +1305,6 @@ async function openSymbol(sym) {
     h('div', { class: 't' }, dirBadge(i.dir), h('span', { class: 'tag' }, `${i.session} · ${i.date}`)),
     h('div', { class: 'd' }, i.direction), i.levels ? h('div', { class: 'm' }, 'Levels: ' + i.levels) : null,
     i.setup ? h('div', { class: 'm clamp' }, i.setup) : null))))));
-
-  // sentiment
-  const sr = sent && sent.rows.find(r => r.sym === sym);
-  if (sr) out.push(card('News sentiment', sent.date, h('div', { class: 'sentbar', style: { margin: '4px 0 8px' } },
-    h('i', { style: { width: sr.pos + '%', background: 'var(--bull)' } }), h('i', { style: { width: sr.neu + '%', background: 'var(--neutral)' } }), h('i', { style: { width: sr.neg + '%', background: 'var(--bear)' } })),
-    h('div', { class: 'small muted' }, `▲ ${sr.pos}% · ● ${sr.neu}% · ▼ ${sr.neg}% of ${sr.n} articles`), sr.summary ? h('div', { class: 'd', style: { marginTop: '6px' } }, sr.summary) : null));
 
   // events for its currencies
   const ccys = symCurrencies(sym), now = Date.now();

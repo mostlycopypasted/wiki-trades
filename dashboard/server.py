@@ -180,7 +180,6 @@ ROUTES = {
     "/api/tat-latest": api_tat_latest,
     "/api/dsig": api_dsig,
     "/api/ahh": lambda q: W.all_ahh(),
-    "/api/sentiment": lambda q: W.latest_sentiment(q.get("date")),
     "/api/images": api_images,
     "/api/journal": lambda q: W.all_journal(),
     "/api/journal-meta": journal_meta,

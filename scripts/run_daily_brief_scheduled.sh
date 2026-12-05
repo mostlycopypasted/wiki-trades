@@ -55,8 +55,9 @@
 # workflow (the TradingView/data pipeline) is now run directly by this bash
 # script -- a real blocking call, no LLM judgment involved, nothing to
 # background. `claude -p` is only invoked afterward, for the two steps that
-# actually need judgment: the market-sentiment narrative writeup and the wiki
-# bookkeeping -- both fast, non-interactive, no reason to background either.
+# actually need judgment: screenshot verification and the wiki bookkeeping --
+# both fast, non-interactive, no reason to background either. (The news-sentiment
+# narrative step was removed with the sentiment scanner on 2026-12-05.)
 
 export PATH="/Users/chriseah/.local/bin:/Library/Frameworks/Python.framework/Versions/3.10/bin:/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 
@@ -64,7 +65,6 @@ cd /Users/chriseah/obsidian/wiki-trades || exit 1
 
 TODAY=$(date '+%Y-%m-%d')
 BRIEF_FILE="wiki/reports/daily_brief/${TODAY}.md"
-SENTIMENT_FILE="wiki/reports/market-sentiment/${TODAY}-market-sentiment.md"
 
 echo "=== $(date '+%Y-%m-%d %H:%M:%S %Z') — starting scheduled daily brief ==="
 
@@ -76,12 +76,11 @@ if [ $PIPELINE_EXIT -ne 0 ] || [ ! -f "$BRIEF_FILE" ]; then
 	exit 1
 fi
 
-echo "=== $(date '+%Y-%m-%d %H:%M:%S %Z') — pipeline complete, handing off to ${AGENT_CLI:-claude} for narrative writeup + bookkeeping ==="
+echo "=== $(date '+%Y-%m-%d %H:%M:%S %Z') — pipeline complete, handing off to ${AGENT_CLI:-claude} for screenshot check + bookkeeping ==="
 
-BOOKKEEPING_PROMPT="The daily brief data pipeline has already run and completed for today (${TODAY}) via scripts/generate_daily_brief.py -- do NOT re-run it. ${BRIEF_FILE} and ${SENTIMENT_FILE} already exist. Your job now, all synchronously within this single turn (this is a non-interactive single-turn call -- you cannot background anything and wait for a notification, you get exactly one turn with no resume):
+BOOKKEEPING_PROMPT="The daily brief data pipeline has already run and completed for today (${TODAY}) via scripts/generate_daily_brief.py -- do NOT re-run it. ${BRIEF_FILE} already exists. Your job now, all synchronously within this single turn (this is a non-interactive single-turn call -- you cannot background anything and wait for a notification, you get exactly one turn with no resume):
 1. Read the screenshot path embedded in ${BRIEF_FILE} and visually verify it with the Read tool (not blank/stale) per the wiki's screenshot verification rule.
-2. Read ${SENTIMENT_FILE} and replace every _pending_ cell with a ~200-word prose summary per the Market Sentiment Report Narrative Rule in CLAUDE.md -- do this directly with the Edit tool, do not shell out to a script.
-3. Complete the wiki bookkeeping per CLAUDE.md: append_log.py, update_index.py (once for the Daily Brief, once for the Market Sentiment Report), and rewrite wiki/hot.md entirely.
+2. Complete the wiki bookkeeping per CLAUDE.md: append_log.py, update_index.py (for the Daily Brief), and rewrite wiki/hot.md entirely.
 Do not use run_in_background/background on any tool call -- there is nothing in this remaining work that takes long enough to justify it, and backgrounding here means the work silently never completes."
 
 # AGENT_CLI selects which backend runs the prompt above -- defaults to claude

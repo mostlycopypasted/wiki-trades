@@ -10,7 +10,6 @@ Finds all reports generated during the current trading week (Monday to Sunday) a
 - Daily Signals Snapshots (wiki/reports/daily-signals/)
 - Daily Briefs (wiki/reports/daily_brief/)
 - TAT Currency & Metals Strength Matrix (wiki/reports/)
-- Market Sentiment Scans (wiki/reports/market-sentiment/)
 - Equity News Scans (wiki/reports/equitynews/)
 
 Usage:
@@ -102,13 +101,6 @@ def extract_report_summary(fpath: Path, r_type: str) -> tuple[str, str]:
         parts = [p for p in [f"Daily ZigZag Matrix ({b_str})" if b_str else "Daily ZigZag Matrix", c_str] if p]
         summary = " • ".join(parts)
 
-    elif r_type == "market_sentiment":
-        m_run = re.search(r"##\s+🕒\s+Run\s+—\s+(\d\d:\d\d\s+SGT)\s+—\s+([^\n]+)", txt)
-        if m_run:
-            summary = f"{m_run.group(1)} • {m_run.group(2)}"
-        else:
-            summary = f"{time_label} • News sentiment scan" if time_label else "News sentiment scan"
-
     elif r_type == "equity_news":
         m = re.search(r"(\d+\s+Bullish\s*/\s*\d+\s+Bearish[^\n]+?\))", clean_txt)
         scan_info = m.group(1).strip() if m else "Sector alert scan"
@@ -181,18 +173,7 @@ def scan_reports_for_date(d_str: str) -> list[dict]:
             "summary": summary
         })
 
-    # 5. Market Sentiment
-    ms_path = REPORTS_DIR / "market-sentiment" / f"{d_str}-market-sentiment.md"
-    if ms_path.exists():
-        t_str, summary = extract_report_summary(ms_path, "market_sentiment")
-        found.append({
-            "category": "Market Sentiment Scan",
-            "title": f"Market Sentiment Scan ({t_str})" if t_str else "Market Sentiment Scan",
-            "rel_path": str(ms_path.relative_to(WIKI_ROOT / "wiki")),
-            "summary": summary
-        })
-
-    # 6. Equity News Scan
+    # 5. Equity News Scan
     eq_path = REPORTS_DIR / "equitynews" / f"{d_str}_equity-news-scan.md"
     if eq_path.exists():
         t_str, summary = extract_report_summary(eq_path, "equity_news")
@@ -203,7 +184,7 @@ def scan_reports_for_date(d_str: str) -> list[dict]:
             "summary": summary
         })
 
-    # 7. Signal Judge (live judge verdicts on fresh 1H/4H TAT signals)
+    # 6. Signal Judge (live judge verdicts on fresh 1H/4H TAT signals)
     sj_path = REPORTS_DIR / "tat_analysis" / "signal_judge" / f"{d_str}-signal-judge.md"
     if sj_path.exists():
         t_str, summary = extract_report_summary(sj_path, "signal_judge")

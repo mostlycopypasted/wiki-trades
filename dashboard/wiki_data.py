@@ -1,7 +1,7 @@
 """Data layer for the Trade Terminal dashboard.
 
 Reads the LLM-maintained wiki (daily briefs, TAT alert reports, Daily Signals,
-AHH Session Notes, economic calendar, central bank tally, market sentiment) and
+AHH Session Notes, economic calendar, central bank tally) and
 the live TAT alert Google Sheet, and turns them into plain JSON-able dicts.
 
 Every parser is read-only and tolerant: a section that is missing or formatted
@@ -26,7 +26,6 @@ IMAGES = WIKI / "images"
 BRIEF_DIR = WIKI / "reports" / "daily_brief"
 TAT_DIR = WIKI / "reports" / "tat_analysis"
 DSIG_DIR = WIKI / "reports" / "daily-signals"
-SENT_DIR = WIKI / "reports" / "market-sentiment"
 AHH_DIR = WIKI / "AHH Session Notes"
 SOURCES_DIR = WIKI / "sources"
 CAL_FILE = WIKI / "notes" / "economic-calendar.md"
@@ -343,7 +342,6 @@ def parse_brief(date):
         if e.get("actualSrc"):
             r["actualSrc"] = e["actualSrc"]
     cos = table_with(find_section(md, "Change of Structure"), "Pair")
-    sentiment = table_with(find_section(md, "Market Sentiment"), "Instrument")
     return {
         "date": date, "title": title, "path": str(path.relative_to(WIKI)),
         "overview": _brief_overview(md),
@@ -351,7 +349,6 @@ def parse_brief(date):
         "scores": _brief_scores(md),
         "pairs": _suggested_pairs(md),
         "cos": [{"sym": clean_inline(r.get("Pair", "")), "prev": r.get("Previous Structure", ""), "cur": r.get("Current Structure", "")} for r in cos],
-        "sentiment": [_sent_row(r) for r in sentiment],
         "synthesis": _synthesis(md),
         "drhr": _drhr(md),
         "watchlist": _watchlist(md),
@@ -408,48 +405,6 @@ def strength_4h():
         "cos": [{"sym": clean_inline(r.get("Pair", "")), "prev": r.get("Previous Structure", ""),
                  "cur": r.get("Current Structure", "")} for r in cos],
     }
-
-
-# ---------------------------------------------------------------- sentiment
-
-def _pct(v):
-    try:
-        return float(str(v).replace("%", ""))
-    except ValueError:
-        return 0.0
-
-
-def _sent_row(r):
-    inst = r.get("Instrument", "")
-    syms = wikilinks(inst)
-    try:
-        n = int(r.get("Articles", "0"))
-    except ValueError:
-        n = 0
-    return {"name": clean_inline(re.sub(r"\s*\(\[\[.*?\]\]\)", "", inst)), "sym": syms[0] if syms else "",
-            "n": n, "pos": _pct(r.get("Positive")), "neg": _pct(r.get("Negative")), "neu": _pct(r.get("Neutral")),
-            "summary": r.get("Summary", "").strip() if r.get("Summary", "").strip() != "_pending_" else ""}
-
-
-def latest_sentiment(date=None):
-    files = sorted(SENT_DIR.glob("20??-??-??-market-sentiment.md"), reverse=True)
-    if date:
-        files = [f for f in files if f.name.startswith(date)] or files
-    for f in files:
-        md = read(f)
-        runs = split_sections(md, 2)
-        runs = [(h, b) for h, b in runs if h.startswith("🕒 Run")]
-        # merge runs: later runs override earlier rows for the same instrument
-        merged = {}
-        for h, b in runs:
-            for r in table_with(b, "Instrument"):
-                row = _sent_row(r)
-                key = row["sym"] or row["name"]
-                if row["summary"] or key not in merged:
-                    merged[key] = row
-        if merged:
-            return {"date": f.name[:10], "rows": list(merged.values()), "path": str(f.relative_to(WIKI))}
-    return {"date": None, "rows": [], "path": None}
 
 
 # ---------------------------------------------------------------- setups (TAT + brief)
