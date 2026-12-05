@@ -21,5 +21,21 @@ __pycache__/
 scripts/signal_judge_runs/
 scripts/signal_judge_config.json
 
+# runtime state rewritten by scheduled jobs (econcalendar-actuals every 2 min; Central Bank Statement Ingest)
+/.agents/skills/economic-calendar/scripts/actual_watch_state.json
+/scripts/cb_statement_state.json
+
+# broker statements (Eightcap, moomoo): personal financial data
+/statements/
+
+# stray screenshots and photos dropped in the repo root
+/*-image.png
+/photo_*.jpg
+/trendbar-*.png
+
+# machine-local Claude Code files (the skills dir is only a symlink to .agents/skills)
+/.claude/settings.local.json
+/.claude/skills/
+
 # wiki-housekeeping: per-run deletion manifests
 /scripts/housekeeping_runs/
