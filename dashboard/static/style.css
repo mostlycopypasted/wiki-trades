@@ -377,6 +377,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lbzin { display: grid; place-items: center; min-width: 100%; min-height: 100%; width: max-content; height: max-content; }
 .lbzin img { display: block; max-width: none; border-radius: 6px; user-select: none; -webkit-user-drag: none; }
 .lightbox .cap { color: #ddd; font-size: 13px; text-align: center; padding: 0 12px; }
+/* caption row: the caption stays centred; the thumbnail-strip toggle sits at its right */
+.lbbar { position: relative; display: flex; justify-content: center; align-items: center; min-height: 28px; padding: 0 56px; }
+.lbstriptog { display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 40px; height: 28px; border: 0; border-radius: 6px; background: rgba(255,255,255,.14); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
+.lbstriptog:hover { background: rgba(255,255,255,.28); }
+.lightbox.multi .lbstriptog { display: block; }
+.lightbox.multi.nostrip .lbstrip { display: none; }
 .lbstrip { display: none; gap: 6px; overflow-x: auto; padding: 4px 12px 2px; scroll-snap-type: x proximity; cursor: default; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
 .lightbox.multi .lbstrip { display: flex; }
 .lbthumb { flex: 0 0 auto; width: 112px; padding: 0; border: 2px solid transparent; border-radius: 6px; background: rgba(255,255,255,.06); color: #bbb; cursor: pointer; overflow: hidden; scroll-snap-align: center; opacity: .6; transition: opacity .15s, border-color .15s; }

@@ -205,6 +205,7 @@ function lightbox(src, cap, group, idx) {
   lbGroup = group || [{ full: src, cap }]; lbIdx = idx || 0;
   const multi = lbGroup.length > 1;
   $('#lightbox').classList.toggle('multi', multi);
+  lbStripApply(store.get('lbStripHidden', false));
   $('#lbTrack').replaceChildren(...lbGroup.map((it, i) => h('div', { class: 'lbslide' },
     h('img', { src: it.full, alt: it.cap || '', loading: Math.abs(i - lbIdx) <= 1 ? 'eager' : 'lazy', draggable: 'false' }))));
   $('#lbStrip').replaceChildren(...(multi ? lbGroup.map((it, i) => h('button', { class: 'lbthumb', type: 'button', title: it.cap || '', dataset: { lbto: i } },
@@ -256,6 +257,21 @@ function lbZoomOut() {
   if (!z || !z.classList.contains('show')) return false;
   z.classList.remove('show'); $('#lightbox').classList.remove('zoomed');
   return true;
+}
+// The thumbnail strip can be collapsed for a taller chart; the choice is remembered on this device.
+function lbStripApply(hidden) {
+  $('#lightbox').classList.toggle('nostrip', hidden);
+  const b = $('#lightbox [data-lbstriptog]');
+  b.textContent = hidden ? '▴' : '▾';
+  b.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+  b.title = b.ariaLabel = hidden ? 'Show thumbnails' : 'Hide thumbnails';
+}
+function lbStripToggle() {
+  const hidden = !$('#lightbox').classList.contains('nostrip');
+  store.set('lbStripHidden', hidden);
+  lbZoomOut();
+  lbStripApply(hidden);
+  lbGo(lbIdx, false);   // the track changed height: re-snap the current chart
 }
 function lbClose() { lbZoomOut(); $('#lightbox').classList.remove('show'); }
 
@@ -1891,6 +1907,7 @@ function wire() {
   $('#lightbox').addEventListener('click', e => {
     if (lbMoved) { lbMoved = false; return; }   // end of a drag, not a click
     if (e.target.closest('[data-lbclose]')) { lbClose(); return; }
+    if (e.target.closest('[data-lbstriptog]')) { lbStripToggle(); return; }
     const to = e.target.closest('[data-lbto]');
     if (to) { lbZoomOut(); lbGo(+to.dataset.lbto); return; }
     const nav = e.target.closest('[data-lb]');
