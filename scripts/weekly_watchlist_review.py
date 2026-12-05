@@ -62,18 +62,24 @@ RUN_LOGS = "~/Library/Logs/wiki-trades-weekly-watchlist.log and .err.log"   # tv
 WEEKLY_MARK = "Weekly Watchlist Charts"
 DAILY_MARK = "Daily Watchlist Charts"
 
-# TradingView-busy windows in SGT, every day. KEEP IN SYNC with AGENTS.md's Seasonal
-# Schedule table: Equity News US/EU + Morning Pipeline + the first TAT slot (merged),
-# the other TAT slots (+45 min, they chain several TradingView batches), Equity News
-# Asian merged with the 18:01 slot, and portfolio-snapshot.
-BUSY_STD = [("05:31", "07:46"), ("10:01", "10:46"), ("14:01", "14:46"),
-            ("17:30", "18:46"), ("20:15", "20:35"), ("22:01", "22:46")]
-BUSY_DST = [("04:31", "06:46"), ("09:01", "09:46"), ("13:01", "13:46"),
-            ("17:01", "18:00"), ("19:15", "19:35"), ("21:01", "21:46")]
+# TradingView-busy windows in SGT. KEEP IN SYNC with AGENTS.md's Seasonal Schedule table:
+# Mon–Fri: Equity News US/EU + Morning Pipeline + first TAT slot (merged), the other
+# TAT slots (+45 min, they chain several TradingView batches), Equity News Asian merged
+# with the 18:01 slot, and portfolio-snapshot.
+# Saturday: Equity News US/EU + Morning Pipeline + Saturday Close TAT slot (merged);
+# no Saturday 10:01–22:01 TAT runs, no Equity News Asian (Mon–Fri), no portfolio-snapshot.
+# Sunday: no scheduled TradingView runs.
+BUSY_WEEKDAY_STD = [("05:31", "07:46"), ("10:01", "10:46"), ("14:01", "14:46"),
+                    ("17:30", "18:46"), ("20:15", "20:35"), ("22:01", "22:46")]
+BUSY_WEEKDAY_DST = [("04:31", "06:46"), ("09:01", "09:46"), ("13:01", "13:46"),
+                    ("17:01", "18:00"), ("19:15", "19:35"), ("21:01", "21:46")]
+BUSY_SAT_STD = [("05:31", "07:46")]
+BUSY_SAT_DST = [("04:31", "06:46")]
 NEAR = datetime.timedelta(minutes=20)            # don't start this close before a window
 # (name, automation id, how long after its start a run may still be driving TradingView).
 # Orca's run `status` can't tell: it reads "completed" as soon as the run is dispatched.
 ORCA_JOBS = [("TAT Combined 1H+4H Review", "38849272-f13f-452c-93f3-2e3c38291d73", datetime.timedelta(minutes=50)),
+             ("TAT Combined 1H+4H Review (Saturday Close)", "f02726ea-3f86-435b-bef6-21dd2d40f4d0", datetime.timedelta(minutes=50)),
              ("Morning Pipeline", "03241164-0280-4341-aa03-4d0b170ad195", datetime.timedelta(minutes=100))]
 ORCA_NOT_RUN = {"dispatch_failed", "skipped_precheck"}   # statuses of runs that never started an agent
 PNG_RECENT = datetime.timedelta(minutes=5)
@@ -89,8 +95,15 @@ def us_dst(when: datetime.datetime) -> bool:
 
 
 def _windows(day: datetime.date) -> List[Tuple[datetime.datetime, datetime.datetime]]:
+    wd = day.weekday()
+    if wd == 6:
+        return []
     noon = datetime.datetime(day.year, day.month, day.day, 12, tzinfo=SGT)
-    table = BUSY_DST if us_dst(noon) else BUSY_STD
+    dst = us_dst(noon)
+    if wd == 5:
+        table = BUSY_SAT_DST if dst else BUSY_SAT_STD
+    else:
+        table = BUSY_WEEKDAY_DST if dst else BUSY_WEEKDAY_STD
     out = []
     for a, b in table:
         out.append((noon.replace(hour=int(a[:2]), minute=int(a[3:])),
@@ -100,14 +113,16 @@ def _windows(day: datetime.date) -> List[Tuple[datetime.datetime, datetime.datet
 
 def busy_window(now: datetime.datetime) -> Optional[Tuple[datetime.datetime, datetime.datetime]]:
     """The busy window containing `now` ([start, end)), or starting within 20 min of it."""
-    for s, e in _windows(now.date()) + _windows(now.date() + datetime.timedelta(days=1)):
-        if s - NEAR <= now < e:
-            return s, e
+    for d in (0, 1):
+        for s, e in _windows(now.date() + datetime.timedelta(days=d)):
+            if s - NEAR <= now < e:
+                return s, e
     return None
 
 
-def next_busy_start(now: datetime.datetime) -> datetime.datetime:
-    return min(s for s, _ in _windows(now.date()) + _windows(now.date() + datetime.timedelta(days=1)) if s > now)
+def next_busy_start(now: datetime.datetime) -> Optional[datetime.datetime]:
+    starts = [s for d in (0, 1, 2) for s, _ in _windows(now.date() + datetime.timedelta(days=d)) if s > now]
+    return min(starts) if starts else None
 
 
 def weekly_bars_closed(now: datetime.datetime) -> bool:
@@ -362,7 +377,9 @@ def main(argv=None) -> int:
     prepare_env()
     deadline = now + RUN_CAP
     if not args.force:
-        deadline = min(deadline, next_busy_start(now) - DEADLINE_MARGIN)
+        nbs = next_busy_start(now)
+        if nbs is not None:
+            deadline = min(deadline, nbs - DEADLINE_MARGIN)
     captured_at = datetime.datetime.now(SGT)
     results = capture_charts(todo, "W", strict=True, deadline=deadline,
                              capture_timeout=CAPTURE_TIMEOUT, warmup=True)
