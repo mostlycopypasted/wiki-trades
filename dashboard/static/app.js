@@ -234,8 +234,30 @@ function lbShow() {
 }
 function lbStep(d) {
   if (lbGroup.length < 2) return;
+  lbZoomOut();
   lbGo((lbIdx + d + lbGroup.length) % lbGroup.length);
 }
+// Tap-to-zoom: show the tapped chart enlarged to fill the track's height (at least 2x, at most 4x),
+// keeping the tapped point under the finger; the layer pans by native scrolling. Tap again to return.
+function lbZoomIn(img, e) {
+  const tr = $('#lbTrack'), z = $('#lbZoom'), zi = $('#lbZoomImg'), r = img.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const k = Math.max(2, Math.min(4, tr.clientHeight / r.height));
+  const w = Math.round(r.width * k), hgt = Math.round(r.height * k);
+  zi.src = img.src; zi.alt = img.alt; zi.style.width = w + 'px'; zi.style.height = hgt + 'px';
+  z.style.top = tr.offsetTop + 'px'; z.style.height = tr.clientHeight + 'px';
+  z.classList.add('show'); $('#lightbox').classList.add('zoomed');
+  const zr = z.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  z.scrollLeft = zi.offsetLeft + fx * w - (e.clientX - zr.left);
+  z.scrollTop = zi.offsetTop + fy * hgt - (e.clientY - zr.top);
+}
+function lbZoomOut() {
+  const z = $('#lbZoom');
+  if (!z || !z.classList.contains('show')) return false;
+  z.classList.remove('show'); $('#lightbox').classList.remove('zoomed');
+  return true;
+}
+function lbClose() { lbZoomOut(); $('#lightbox').classList.remove('show'); }
 
 // ============================================================ shared computations
 const TF_SRC = { '1H': '1H', '4H': '4H', 'D': 'Daily', 'BATS': 'TV Stocks', 'YBULL': 'Yahoo Bull', 'YBEAR': 'Yahoo Bear' };
@@ -1308,7 +1330,7 @@ async function openSymbol(sym) {
   body.scrollTop = 0;
 }
 function closeOverlays() {
-  if ($('#lightbox').classList.contains('show')) { $('#lightbox').classList.remove('show'); return; }
+  if ($('#lightbox').classList.contains('show')) { if (!lbZoomOut()) lbClose(); return; }
   if ($('#modal').classList.contains('show')) { $('#modal').classList.remove('show'); if (!$('#drawer').classList.contains('show')) $('#scrim').classList.remove('show'); return; }
   $('#drawer').classList.remove('show'); $('#scrim').classList.remove('show'); $('#dSym').textContent = '';
 }
@@ -1849,16 +1871,36 @@ function wire() {
   lbStrip.addEventListener('wheel', e => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); lbStrip.scrollLeft += e.deltaY; }
   }, { passive: false });
+  // zoom layer: mouse drag pans it (touch pans natively); a tap anywhere on it zooms back out
+  const lbZoom = $('#lbZoom');
+  let zDrag = null, zMoved = false;
+  lbZoom.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    zDrag = { x: e.clientX, y: e.clientY, l: lbZoom.scrollLeft, t: lbZoom.scrollTop }; zMoved = false;
+    lbZoom.classList.add('dragging');
+  });
+  window.addEventListener('pointermove', e => {
+    if (!zDrag) return;
+    const dx = e.clientX - zDrag.x, dy = e.clientY - zDrag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) zMoved = true;
+    lbZoom.scrollLeft = zDrag.l - dx; lbZoom.scrollTop = zDrag.t - dy;
+  });
+  window.addEventListener('pointerup', () => { if (zDrag) { zDrag = null; lbZoom.classList.remove('dragging'); } });
+  // Clicks: thumbnail = jump to that chart; arrows = step; tap a chart = zoom in; tap the zoomed chart =
+  // zoom out; tap the dark space around a chart = close. Thumbnail-strip gaps never close the viewer.
   $('#lightbox').addEventListener('click', e => {
     if (lbMoved) { lbMoved = false; return; }   // end of a drag, not a click
+    if (e.target.closest('[data-lbclose]')) { lbClose(); return; }
     const to = e.target.closest('[data-lbto]');
-    if (to) { lbGo(+to.dataset.lbto); return; }
+    if (to) { lbZoomOut(); lbGo(+to.dataset.lbto); return; }
     const nav = e.target.closest('[data-lb]');
     if (nav) { lbStep(+nav.dataset.lb); return; }
     if (e.target.closest('#lbStrip')) return;
-    $('#lightbox').classList.remove('show');
+    if (e.target.closest('#lbZoom')) { if (zMoved) { zMoved = false; return; } lbZoomOut(); return; }
+    if (e.target.matches('.lbslide img')) { lbZoomIn(e.target, e); return; }
+    lbClose();
   });
-  window.addEventListener('resize', () => { if ($('#lightbox').classList.contains('show')) lbGo(lbIdx, false); });
+  window.addEventListener('resize', () => { if ($('#lightbox').classList.contains('show')) { lbZoomOut(); lbGo(lbIdx, false); } });
   document.addEventListener('keydown', e => {
     if (!$('#lightbox').classList.contains('show')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); lbStep(-1); }
