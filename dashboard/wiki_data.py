@@ -273,7 +273,7 @@ def _drhr(md):
 
 
 def _watchlist(md):
-    body = find_section(md, "Watchlist Charts")
+    body = find_section(md, "Daily Watchlist Charts")
     out = []
     for h, sec in split_sections(body, 3):
         m = re.search(r"\[\[(\w+)\]\]\s*\((.*?)\)\s*·\s*Signal\s*`?([^`·]*)`?\s*·\s*Structure\s*(\w+)\s*·\s*TAT Bias\s*(\w+)\s*·\s*Price\s*`?([^`\s]*)`?", sec)
@@ -287,6 +287,29 @@ def _watchlist(md):
             "cls": asset_class(m.group(1)),
         })
     return out
+
+
+def _weekly_watchlist(md):
+    """Saturday briefs: the chart-only Weekly gallery added by scripts/weekly_watchlist_review.py."""
+    body = find_section(md, "Weekly Watchlist Charts")
+    out = []
+    for _h, sec in split_sections(body, 3):
+        m = re.search(r"\[\[(\w+)\]\]", sec)
+        if not m:
+            continue
+        img = re.search(r"!\[[^\]]*\]\(([^)]+)\)", sec)
+        out.append({"sym": m.group(1).upper(), "img": os.path.basename(img.group(1)) if img else None,
+                    "cls": asset_class(m.group(1))})
+    return out
+
+
+def _weekly_note(md):
+    """The failure note of a Weekly section that has no chart entries (else "")."""
+    body = find_section(md, "Weekly Watchlist Charts")
+    if not body.strip() or split_sections(body, 3):
+        return ""
+    line = next((l.strip() for l in body.splitlines() if l.strip() and l.strip() != "---"), "")
+    return clean_inline(line.replace("**", ""))
 
 
 def _brief_overview(md):
@@ -332,6 +355,8 @@ def parse_brief(date):
         "synthesis": _synthesis(md),
         "drhr": _drhr(md),
         "watchlist": _watchlist(md),
+        "weekly": _weekly_watchlist(md),
+        "weeklyNote": _weekly_note(md),
     }
 
 

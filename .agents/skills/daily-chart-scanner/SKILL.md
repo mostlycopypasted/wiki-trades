@@ -51,6 +51,11 @@ To run a Daily chart scan:
          `~/tradingview-mcp/forex_list.json` — one TradingView session for the whole batch, per the Batch Session
          Rule — rendering the **Daily Watchlist Charts** gallery. Labels carry no timestamp, so this is standing
          state, not a fresh-signal feed. Slowest step: ~20 min for ~70 charts.
+     3c. (Saturdays only, not part of this script.) At 08:15 SGT (11:00 retry) the separate
+         `scripts/weekly_watchlist_review.py` launchd job inserts a chart-only **Weekly Watchlist Charts**
+         section (one Weekly chart per `forex_list.json` instrument) after the Daily gallery. A same-day
+         rerun of `generate_daily_brief.py` drops it; rerun that script afterwards (see AGENTS.md, Weekly
+         Watchlist Review Rule).
      4. Captures a live TradingView chart screenshot using `./scripts/capture_tv_chart.sh` for the top D-R-H-R setup (if any) and saves it to `wiki/images/`.
      5. Assembles and writes the complete Daily Brief report to `wiki/reports/daily_brief/YYYY-MM-DD.md`.
 
@@ -59,6 +64,7 @@ To run a Daily chart scan:
    - Markdown Report: `/Users/chriseah/obsidian/wiki-trades/wiki/reports/daily_brief/YYYY-MM-DD.md`
    - Structured JSON: `/Users/chriseah/obsidian/wiki-trades/wiki/reports/daily_brief/YYYY-MM-DD.json`
    - Chart Screenshots: Captured via `./scripts/capture_tv_chart.sh` and stored directly in `/Users/chriseah/obsidian/wiki-trades/wiki/images/<symbol>_<timeframe>_chart.png` (embedded in Daily Brief reports using relative path `../../images/<symbol>_<timeframe>_chart.png`).
+   - Saturday Weekly gallery charts: `wiki/images/YYMMDD-HHMMSS_<symbol>_w_chart.png`, embedded in the same brief by `weekly_watchlist_review.py`.
 
 
 ---

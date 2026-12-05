@@ -981,7 +981,7 @@ async function viewAhh(root) {
 // ============================================================ views: BRIEF
 async function viewBrief(root) {
   const dates = (S.meta && S.meta.briefs) || [];
-  const f = F('brief', { date: null, wdir: 'all', wcls: 'all', wsig: false });
+  const f = F('brief', { date: null, wdir: 'all', wcls: 'all', wsig: false, wtf: 'D' });
   // Default to the newest brief (today's) on each page load; a date picked later in the session sticks until reload.
   if (!viewBrief.started) { viewBrief.started = true; f.date = dates[0]; }
   if (!f.date || !dates.includes(f.date)) f.date = dates[0];
@@ -1041,21 +1041,37 @@ async function viewBrief(root) {
     card('D-R-H-R reversal setups', null, drhr.length ? h('div', { class: 'list' }, drhr.map(d => h('div', { class: 'li' }, h('div', { class: 'body' },
       h('div', { class: 't' }, symChip(d.sym, d.dir), dirBadge(d.dir), h('span', { class: 'small' }, d.label)), h('div', { class: 'm' }, d.detail.join(' · ')))))) : empty('None'))));
 
-  // watchlist gallery
-  if (b.watchlist.length) {
+  // watchlist gallery — Daily, plus (Saturday briefs) the Weekly charts from scripts/weekly_watchlist_review.py
+  const W = b.weekly || [];
+  if (b.watchlist.length || W.length) {
     const upd = fn => () => { fn(); saveFilters(); render(); };
-    const classes = ['all', ...new Set(b.watchlist.map(w => w.cls))];
-    const wl = b.watchlist.filter(w => (f.wdir === 'all' || w.dir === f.wdir) && (f.wcls === 'all' || w.cls === f.wcls) && (!f.wsig || w.signal) && matches(q, w.sym, w.signal, w.structure, w.bias));
-    const nb = b.watchlist.filter(w => w.dir === 'bull').length, ns = b.watchlist.filter(w => w.dir === 'bear').length;
-    root.appendChild(h('div', { class: 'mt' }, card('Daily watchlist charts', `${wl.length} of ${b.watchlist.length} · ▲${nb} ▼${ns}`,
-      h('div', { class: 'filters' },
-        seg([{ v: 'all', label: 'All' }, { v: 'bull', label: '▲ Bull', cls: 'bull' }, { v: 'bear', label: '▼ Bear', cls: 'bear' }, { v: 'neutral', label: '● Neutral' }], f.wdir, v => upd(() => { f.wdir = v; })()),
-        h('select', { onchange: e => upd(() => { f.wcls = e.target.value; })(), 'aria-label': 'Class' }, classes.map(c => h('option', { value: c, selected: c === f.wcls ? true : null }, c === 'all' ? 'All classes' : c))),
-        h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: f.wsig ? true : null, onchange: e => upd(() => { f.wsig = e.target.checked; })() }), 'With signal only')),
-      wl.length ? h('div', { class: 'wgrid' }, wl.map(w => h('div', { class: 'wcard' },
-        w.img ? h('img', { src: '/images/' + w.img, loading: 'lazy', alt: `${w.sym} daily chart`, dataset: { full: '/images/' + w.img, cap: `${w.sym} · Daily · ${b.date}` } }) : h('div', { class: 'empty' }, 'No chart'),
-        h('div', { class: 'wb' }, symChip(w.sym, w.dir), dirBadge(w.dir), w.signal ? sigSpan(w.signal) : null,
-          h('span', { class: 'tag' }, 'Struct ' + w.structure), h('span', { class: 'tag' }, 'Bias ' + w.bias), h('span', { class: 'num muted', style: { marginLeft: 'auto' } }, w.price))))) : empty('Nothing matches'))));
+    const tf = W.length && (f.wtf === 'W' || !b.watchlist.length) ? 'W' : 'D';
+    const tfToggle = W.length ? seg([{ v: 'D', label: 'Daily' }, { v: 'W', label: 'Weekly' }], tf, v => upd(() => { f.wtf = v; })()) : null;
+    const src = tf === 'W' ? W : b.watchlist;
+    const classes = ['all', ...new Set(src.map(w => w.cls))];
+    const cls = classes.includes(f.wcls) ? f.wcls : 'all';
+    const clsSelect = h('select', { onchange: e => upd(() => { f.wcls = e.target.value; })(), 'aria-label': 'Class' }, classes.map(c => h('option', { value: c, selected: c === cls ? true : null }, c === 'all' ? 'All classes' : c)));
+    if (tf === 'W') {
+      const wl = W.filter(w => (cls === 'all' || w.cls === cls) && matches(q, w.sym));
+      root.appendChild(h('div', { class: 'mt' }, card('Weekly watchlist charts', `${wl.length} of ${W.length}`,
+        h('div', { class: 'filters' }, tfToggle, clsSelect),
+        wl.length ? h('div', { class: 'wgrid' }, wl.map(w => h('div', { class: 'wcard' },
+          w.img ? h('img', { src: '/images/' + w.img, loading: 'lazy', alt: `${w.sym} weekly chart`, dataset: { full: '/images/' + w.img, cap: `${w.sym} · Weekly · ${b.date}` } }) : h('div', { class: 'empty' }, 'No chart'),
+          h('div', { class: 'wb' }, symChip(w.sym))))) : empty('Nothing matches'))));
+    } else {
+      const wl = b.watchlist.filter(w => (f.wdir === 'all' || w.dir === f.wdir) && (cls === 'all' || w.cls === cls) && (!f.wsig || w.signal) && matches(q, w.sym, w.signal, w.structure, w.bias));
+      const nb = b.watchlist.filter(w => w.dir === 'bull').length, ns = b.watchlist.filter(w => w.dir === 'bear').length;
+      root.appendChild(h('div', { class: 'mt' }, card('Daily watchlist charts', `${wl.length} of ${b.watchlist.length} · ▲${nb} ▼${ns}`,
+        h('div', { class: 'filters' }, tfToggle,
+          seg([{ v: 'all', label: 'All' }, { v: 'bull', label: '▲ Bull', cls: 'bull' }, { v: 'bear', label: '▼ Bear', cls: 'bear' }, { v: 'neutral', label: '● Neutral' }], f.wdir, v => upd(() => { f.wdir = v; })()),
+          clsSelect,
+          h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: f.wsig ? true : null, onchange: e => upd(() => { f.wsig = e.target.checked; })() }), 'With signal only')),
+        !W.length && b.weeklyNote ? h('div', { class: 'small muted', style: { margin: '6px 0' } }, b.weeklyNote) : null,
+        wl.length ? h('div', { class: 'wgrid' }, wl.map(w => h('div', { class: 'wcard' },
+          w.img ? h('img', { src: '/images/' + w.img, loading: 'lazy', alt: `${w.sym} daily chart`, dataset: { full: '/images/' + w.img, cap: `${w.sym} · Daily · ${b.date}` } }) : h('div', { class: 'empty' }, 'No chart'),
+          h('div', { class: 'wb' }, symChip(w.sym, w.dir), dirBadge(w.dir), w.signal ? sigSpan(w.signal) : null,
+            h('span', { class: 'tag' }, 'Struct ' + w.structure), h('span', { class: 'tag' }, 'Bias ' + w.bias), h('span', { class: 'num muted', style: { marginLeft: 'auto' } }, w.price))))) : empty('Nothing matches'))));
+    }
   }
 }
 

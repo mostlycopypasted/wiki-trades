@@ -13,7 +13,7 @@ metadata:
 
 Scoped to this vault: the skill lives in this repo (`.agents/skills/`, linked from `.claude/skills/`), so it loads only in sessions opened in wiki-trades, and the script's paths are fixed to `/Users/chriseah/obsidian/wiki-trades`. Its rules (report folders, the scheduled capture jobs, `append_log.py`, the weekly index) are this wiki's. Don't copy it to `~/.claude/skills` or use it in another vault.
 
-Scheduled runs (Daily Brief, Daily Signals, TAT Combined, My Watchlist sweep, Equity News, Portfolio) add ~100 MB of chart PNGs a day to `wiki/images/`; the reports themselves are tiny. Space is freed by deleting **old reports together with the images only they embed**. First run: 2026-11-18 (30-day cutoff, 3.62 GB freed, images 7.3 → 3.5 GB).
+Scheduled runs (Daily Brief, Daily Signals, TAT Combined, My Watchlist sweep, Equity News, Portfolio, the Saturday Weekly Watchlist Review) add ~100 MB of chart PNGs a day to `wiki/images/`; the reports themselves are tiny. Space is freed by deleting **old reports together with the images only they embed**. First run: 2026-11-18 (30-day cutoff, 3.62 GB freed, images 7.3 → 3.5 GB).
 
 Script: `.agents/skills/wiki-housekeeping/scripts/housekeeping.py` (`usage` / `plan` / `apply`).
 
