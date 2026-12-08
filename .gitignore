@@ -39,3 +39,4 @@ scripts/signal_judge_config.json
 
 # wiki-housekeeping: per-run deletion manifests
 /scripts/housekeeping_runs/
+/scripts/cb_rba_schedule.json
