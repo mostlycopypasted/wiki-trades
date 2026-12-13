@@ -304,3 +304,11 @@ Apply on every operation:
 - `scripts/capture_tv_chart_egobrowser.sh` — optional, manual-only ego-browser (real Chromium/CDP) backup for chart screenshots when the TradingView MCP pipeline is slow; not part of any automated batch rule above and must be invoked explicitly.
 - The wiki is a git repo; commit after substantive changes so rollback is easy.
 
+
+<!-- agent-registry:start -->
+## Other agents on this Mac
+
+This project is `wiki-trades` in the agent registry, which lists every agent on this Mac, what each owns and how to hand work to it. Name other agents by their registry id. If the registry is not already in your context, read `/Users/chriseah/obsidian/agent-registry/REGISTRY.md` before deciding that a request belongs to another project, when a file in your intake has `handoff_to:` in its frontmatter, or when Chris asks about other agents. If that file does not exist (for example on another Mac), carry on without it.
+
+@/Users/chriseah/obsidian/agent-registry/REGISTRY.md
+<!-- agent-registry:end -->
